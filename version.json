@@ -1,8 +1,8 @@
 {
   "versionCode": 1201,
   "versionName": "1.2.1",
-  "title": "Có bản cập nhật 1.2.1 VIP PRO",
-  "message": "Hoàn thiện công thức lương dùng chung, sửa công chuẩn/PH/SO/OT qua 0h, lịch sử lương, khoản phát sinh tháng, phép năm và PDF tiếng Việt.",
+  "title": "Có bản cập nhật 1.2.1 VIP PROs",
+  "message": "Hoàn thiện công thức lương dùng chung, sửa công chuẩn/PH/SO/OT qua 0h, lịch sử lương, khoản phát sinh tháng, phép năm và PDF Tiếng Việt.",
   "downloadUrl": "https://github.com/Raisboy/lichchamcong-update/releases/latest",
   "forceUpdate": false,
   "minSupportedVersionCode": 1200

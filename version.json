@@ -1,0 +1,9 @@
+{
+  "versionCode": 1200,
+  "versionName": "1.2.0",
+  "title": "Có bản cập nhật 1.2.0",
+  "message": "Bản 1.2.0 hoàn thiện lại engine tính lương, lịch sử lương, khoản phát sinh tháng, widget và cơ chế cập nhật qua GitHub.",
+  "downloadUrl": "https://github.com/bidragonserver-del/lichchamcong-update/releases/latest",
+  "forceUpdate": false,
+  "minSupportedVersionCode": 999
+}

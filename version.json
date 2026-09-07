@@ -1,10 +1,10 @@
 {
   "channel": "stable-10000",
-  "versionCode": 10006,
-  "versionName": "1.0.0.6",
-  "title": "Lịch Chấm Công 1.0.0.6",
+  "versionCode": 10007,
+  "versionName": "1.0.0.7",
+  "title": "Lịch Chấm Công 1.0.0.7",
   "message": "Chuẩn hóa công chuẩn theo số ngày trong tháng trừ Chủ nhật, giữ override riêng tháng; cải thiện widget thu gọn và luồng chấm công.",
-  "apkUrl": "https://github.com/Raisboy/lichchamcong-update/releases/download/v1.0.0.6/LichChamCong-1.0.0.6-RELEASE.apk",
-  "downloadUrl": "https://github.com/Raisboy/lichchamcong-update/releases/tag/v1.0.0.6",
+  "apkUrl": "https://github.com/Raisboy/lichchamcong-update/releases/download/v1.0.0.7/LichChamCong-1.0.0.7-RELEASE.apk",
+  "downloadUrl": "https://github.com/Raisboy/lichchamcong-update/releases/tag/v1.0.0.7",
   "sha256": ""
 }

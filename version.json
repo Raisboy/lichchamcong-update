@@ -1,10 +1,11 @@
 {
   "channel": "stable-10000",
-  "versionCode": 10201,
-  "versionName": "1.2.1",
-  "title": "Rais Chấm Công 1.2.1",
-  "message": "Tách cài đặt lương và quy tắc; cải thiện lịch sử.",
-  "apkUrl": "https://github.com/Raisboy/lichchamcong-update/releases/download/v1.2.1/LichChamCong-1.2.1-RELEASE.apk",
-  "downloadUrl": "https://github.com/Raisboy/lichchamcong-update/releases/tag/v1.2.1",
-  "sha256": ""
+  "versionCode": 10203,
+  "versionName": "1.2.3",
+  "title": "Rais Chấm Công 1.2.3",
+  "message": "Phiên bản hoàn thiện.",
+  "apkUrl": "https://github.com/Raisboy/lichchamcong-update/releases/download/v1.2.3/LichChamCong-1.2.3-RELEASE.apk",
+  "downloadUrl": "https://github.com/Raisboy/lichchamcong-update/releases/tag/v1.2.3",
+  "sha256": "582a175420960174315c8f008c4816fa22a7972d0940e5a00d4e88fb7510bf02",
+  "forceUpdate": false
 }

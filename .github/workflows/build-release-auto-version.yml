@@ -1,0 +1,353 @@
+name: Build and Publish Rais Chấm Công
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Phiên bản (trống = tự tăng từ bản đã phát hành)'
+        required: false
+        type: string
+        default: ''
+      release_notes:
+        description: 'Nội dung cập nhật (trống = lấy từ source ZIP)'
+        required: false
+        type: string
+        default: ''
+      force_update:
+        description: 'Yêu cầu cập nhật bắt buộc'
+        required: false
+        type: boolean
+        default: false
+      zip_name:
+        description: 'Tên ZIP muốn build (để trống = tự chọn ZIP mới nhất)'
+        required: false
+        default: ''
+        type: string
+
+concurrency:
+  group: rais-release-publish
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Choose ZIP to build
+        shell: bash
+        env:
+          REQUESTED_ZIP: ${{ inputs.zip_name }}
+        run: |
+          set -euo pipefail
+          requested="$REQUESTED_ZIP"
+
+          if [ -n "$requested" ]; then
+            if [ ! -s "$requested" ]; then
+              echo "ERROR: Không tìm thấy ZIP: $requested"
+              echo "Các ZIP trong repo:"
+              git ls-files 'LichChamCong-*.zip' || true
+              exit 1
+            fi
+            selected="$requested"
+          else
+            selected=""
+            latest_ts=-1
+            while IFS= read -r zip_file; do
+              [ -s "$zip_file" ] || continue
+              ts=$(git log -1 --format=%ct -- "$zip_file" | head -n 1)
+              ts=${ts:-0}
+              if [ "$ts" -gt "$latest_ts" ]; then
+                latest_ts="$ts"
+                selected="$zip_file"
+              fi
+            done < <(git ls-files 'LichChamCong-*.zip')
+            if [ -z "$selected" ]; then
+              echo "ERROR: Repo không có file ZIP nào."
+              exit 1
+            fi
+          fi
+
+          unzip -t "$selected" >/dev/null
+          echo "SOURCE_ZIP=$selected" >> "$GITHUB_ENV"
+          echo "ZIP được chọn: $selected"
+
+      - name: Extract selected project ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf extracted
+          mkdir -p extracted
+          unzip -q "$SOURCE_ZIP" -d extracted
+
+          if [ -f extracted/settings.gradle ] || [ -f extracted/settings.gradle.kts ]; then
+            PROJECT_DIR="$GITHUB_WORKSPACE/extracted"
+          else
+            SETTINGS_FILE=$(find extracted -maxdepth 3 -type f \( -name settings.gradle -o -name settings.gradle.kts \) | head -n 1)
+            if [ -z "$SETTINGS_FILE" ]; then
+              echo "ERROR: Không tìm thấy Android project trong ZIP"
+              exit 1
+            fi
+            PROJECT_DIR="$(dirname "$SETTINGS_FILE")"
+          fi
+
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Project: $PROJECT_DIR"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK API 35
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -V | tail -n 1)"
+          fi
+          test -x "$SDKMANAGER"
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null
+          set -o pipefail
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Check signing secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          [ -n "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ] || { echo "Missing ANDROID_KEYSTORE_BASE64"; exit 1; }
+          [ -n "${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" ] || { echo "Missing ANDROID_KEYSTORE_PASSWORD"; exit 1; }
+          [ -n "${{ secrets.ANDROID_KEY_ALIAS }}" ] || { echo "Missing ANDROID_KEY_ALIAS"; exit 1; }
+          [ -n "${{ secrets.ANDROID_KEY_PASSWORD }}" ] || { echo "Missing ANDROID_KEY_PASSWORD"; exit 1; }
+
+      - name: Restore release keystore
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '%s' "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > "$RUNNER_TEMP/lichchamcong-release.jks"
+          test -s "$RUNNER_TEMP/lichchamcong-release.jks"
+
+      - name: Verify keystore and alias
+        shell: bash
+        run: |
+          set -euo pipefail
+          keytool -list \
+            -keystore "$RUNNER_TEMP/lichchamcong-release.jks" \
+            -storepass "${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" \
+            -alias "${{ secrets.ANDROID_KEY_ALIAS }}" >/dev/null
+          echo "Keystore OK"
+
+      - name: Run project release checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$PROJECT_DIR"
+          python3 tools/check_salary_sample.py
+          python3 tools/check_v140_features.py
+          python3 tools/check_v150_widgets.py
+          python3 tools/check_payroll_regression_2026.py
+          python3 tools/check_payroll_logic_123.py
+          python3 tools/check_payroll_calendar_123.py
+          python3 tools/check_payroll_march_calendar_123.py
+          python3 tools/check_payroll_april_integrity_10002.py
+          python3 tools/check_payroll_core_integrity_10004.py
+          python3 tools/check_release.py
+
+      - name: Resolve and apply release version
+        shell: bash
+        env:
+          REQUESTED_VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ secrets.UPDATE_REPO_TOKEN }}
+          UPDATE_REPO: Raisboy/lichchamcong-update
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN" || { echo 'Missing UPDATE_REPO_TOKEN'; exit 1; }
+          gh api "repos/$UPDATE_REPO/contents/version.json?ref=main" > "$RUNNER_TEMP/current-version-api.json"
+          python3 - <<'PYTHON'
+          import os, re, json, base64
+          from pathlib import Path
+          root = Path(os.environ['PROJECT_DIR'])
+          build = root / 'app/build.gradle'
+          source = build.read_text()
+          old = re.search(r'(?m)^\s*versionCode\s+(\d+)\s*$', source)
+          if not old:
+              raise SystemExit('Unsupported source versionCode')
+          response = json.loads((Path(os.environ['RUNNER_TEMP'])/'current-version-api.json').read_text())
+          published = int(json.loads(base64.b64decode(response['content']))['versionCode'])
+          version = os.environ['REQUESTED_VERSION'].strip()
+          if not version:
+              next_code = max(published + 1, int(old.group(1)))
+              major, rest = divmod(next_code, 10000)
+              minor, patch = divmod(rest, 100)
+              version = f'{major}.{minor}.{patch}'
+          print(f'Published code: {published}; selected version: {version}')
+          if not re.fullmatch(r'(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*))?', version):
+              raise SystemExit('Use version X.Y or X.Y.Z')
+          parts = list(map(int, version.split('.')))
+          major, minor, patch = (parts + [0])[:3]
+          if minor > 99 or patch > 99:
+              raise SystemExit('Minor and patch must be 0-99')
+          code = major * 10000 + minor * 100 + patch
+          if code <= published:
+              raise SystemExit('Version must exceed published version')
+          if not 0 < code <= 2100000000:
+              raise SystemExit('Invalid Android versionCode')
+          root = Path(os.environ['PROJECT_DIR'])
+          build = root / 'app/build.gradle'
+          source = build.read_text()
+          old = re.search(r'(?m)^\s*versionCode\s+(\d+)\s*$', source)
+          if not old or code < int(old.group(1)):
+              raise SystemExit('Requested versionCode is below source version or source is unsupported')
+          source, n = re.subn(r'(?m)^(\s*versionCode\s+)\d+\s*$', lambda m: m[1]+str(code), source)
+          source, k = re.subn(r"(?m)^(\s*versionName\s+)['\"][^'\"]+['\"]\s*$", lambda m: m[1]+repr(version), source)
+          if (n,k) != (1,1):
+              raise SystemExit('Expected exactly one versionCode and versionName')
+          build.write_text(source)
+          for name, value in [('VERSION.txt',version),('VERSION_CODE.txt',str(code))]:
+              (root/name).write_text(value+'\n')
+          with open(os.environ['GITHUB_ENV'],'a') as f:
+              f.write(f'APP_VERSION_NAME={version}\nAPP_VERSION_CODE={code}\nAPP_FILE_PREFIX=LichChamCong-{version}-RELEASE\n')
+          print(f'Release version {version} ({code})')
+          PYTHON
+
+      - name: Build signed Release APK and AAB
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/lichchamcong-release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          cd "$PROJECT_DIR"
+          gradle --no-daemon --stacktrace clean assembleRelease bundleRelease
+
+      - name: Verify package, version and signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$PROJECT_DIR"
+          APK="app/build/outputs/apk/release/app-release.apk"
+          AAB="app/build/outputs/bundle/release/app-release.aab"
+          test -s "$APK"
+          test -s "$AAB"
+
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee "$GITHUB_WORKSPACE/apk-badging.txt"
+          grep -q "package: name='com.example.chamcong8h' versionCode='$APP_VERSION_CODE' versionName='$APP_VERSION_NAME'" "$GITHUB_WORKSPACE/apk-badging.txt"
+
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify \
+            --verbose \
+            --print-certs \
+            "$APK" | tee "$GITHUB_WORKSPACE/apk-signature.txt"
+
+      - name: Prepare release files
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp "$PROJECT_DIR/app/build/outputs/apk/release/app-release.apk" "$GITHUB_WORKSPACE/$APP_FILE_PREFIX.apk"
+          cp "$PROJECT_DIR/app/build/outputs/bundle/release/app-release.aab" "$GITHUB_WORKSPACE/$APP_FILE_PREFIX.aab"
+          cd "$GITHUB_WORKSPACE"
+          sha256sum "$APP_FILE_PREFIX.apk" > "$APP_FILE_PREFIX.apk.sha256"
+          sha256sum "$APP_FILE_PREFIX.aab" > "$APP_FILE_PREFIX.aab.sha256"
+
+      - name: Upload signed Release
+        uses: actions/upload-artifact@v4
+        with:
+          name: LichChamCong-${{ env.APP_VERSION_NAME }}-RELEASE
+          if-no-files-found: error
+          retention-days: 30
+          path: |
+            LichChamCong-${{ env.APP_VERSION_NAME }}-RELEASE.apk
+            LichChamCong-${{ env.APP_VERSION_NAME }}-RELEASE.aab
+            LichChamCong-${{ env.APP_VERSION_NAME }}-RELEASE.apk.sha256
+            LichChamCong-${{ env.APP_VERSION_NAME }}-RELEASE.aab.sha256
+            apk-badging.txt
+            apk-signature.txt
+
+      - name: Publish APK and update manifest
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.UPDATE_REPO_TOKEN }}
+          UPDATE_REPO: Raisboy/lichchamcong-update
+          RELEASE_NOTES: ${{ inputs.release_notes }}
+          FORCE_UPDATE: ${{ inputs.force_update }}
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN" || { echo 'Missing UPDATE_REPO_TOKEN'; exit 1; }
+          [[ "$APP_VERSION_NAME" =~ ^[0-9]+(\.[0-9]+)+$ ]]
+          [[ "$APP_VERSION_CODE" =~ ^[0-9]+$ ]]
+          tag="v$APP_VERSION_NAME"
+          apk="$APP_FILE_PREFIX.apk"
+          sha=$(sha256sum "$apk" | cut -d ' ' -f 1)
+          # Read current manifest before publishing; never downgrade or overwrite a release.
+          gh api "repos/$UPDATE_REPO/contents/version.json?ref=main" > "$RUNNER_TEMP/old-manifest-api.json"
+          python3 - <<'PYTHON'
+          import os, json, base64
+          from pathlib import Path
+          p=Path(os.environ['RUNNER_TEMP'])
+          response=json.loads((p/'old-manifest-api.json').read_text())
+          old=json.loads(base64.b64decode(response['content']))
+          if int(old['versionCode']) >= int(os.environ['APP_VERSION_CODE']):
+              raise SystemExit('Version code must exceed published version; refusing overwrite')
+          source=Path(os.environ['PROJECT_DIR'])/'version.json'
+          template=json.loads(source.read_text()) if source.exists() else {}
+          version=os.environ['APP_VERSION_NAME']
+          repo=os.environ['UPDATE_REPO']
+          prefix=os.environ['APP_FILE_PREFIX']
+          manifest=dict(old)
+          manifest.update(channel='stable-10000', versionCode=int(os.environ['APP_VERSION_CODE']),
+              versionName=version, title=f'Rais Chấm Công {version}',
+              message=os.environ['RELEASE_NOTES'].strip() or template.get('message', 'Có phiên bản mới.'),
+              apkUrl=f'https://github.com/{repo}/releases/download/v{version}/{prefix}.apk',
+              downloadUrl=f'https://github.com/{repo}/releases/tag/v{version}',
+              forceUpdate=os.environ['FORCE_UPDATE'].lower() == 'true')
+          (p/'release-notes.txt').write_text(manifest['message'])
+          (p/'new-manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n')
+          PYTHON
+          if gh release view "$tag" --repo "$UPDATE_REPO" >/dev/null 2>&1; then
+            echo 'Release already exists; refusing to overwrite. Check release manually.'
+            exit 1
+          fi
+          gh release create "$tag" --repo "$UPDATE_REPO" --target main --draft \
+            --title "Rais Chấm Công $APP_VERSION_NAME" --notes-file "$RUNNER_TEMP/release-notes.txt" \
+            "$apk" "$apk.sha256"
+          gh release edit "$tag" --repo "$UPDATE_REPO" --draft=false --latest
+          # Verify the actual downloadable asset before announcing the update.
+          mkdir -p "$RUNNER_TEMP/published-apk"
+          gh release download "$tag" --repo "$UPDATE_REPO" --pattern "$apk" --dir "$RUNNER_TEMP/published-apk"
+          test "$(sha256sum "$RUNNER_TEMP/published-apk/$apk" | cut -d ' ' -f 1)" = "$sha"
+          export APK_SHA256="$sha"
+          python3 - <<'PYTHON'
+          import os,json,base64
+          from pathlib import Path
+          p=Path(os.environ['RUNNER_TEMP'])
+          manifest=json.loads((p/'new-manifest.json').read_text())
+          manifest['sha256']=os.environ['APK_SHA256']
+          raw=(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n').encode()
+          old=json.loads((p/'old-manifest-api.json').read_text())
+          payload={'message':'Publish Rais Chấm Công '+os.environ['APP_VERSION_NAME'],
+                   'content':base64.b64encode(raw).decode(),'sha':old['sha'],'branch':'main'}
+          (p/'manifest-payload.json').write_text(json.dumps(payload))
+          PYTHON
+          gh api --method PUT "repos/$UPDATE_REPO/contents/version.json" --input "$RUNNER_TEMP/manifest-payload.json" >/dev/null
+          echo "Published $tag and updated version.json" >> "$GITHUB_STEP_SUMMARY"

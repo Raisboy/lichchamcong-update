@@ -1,11 +1,11 @@
 {
   "channel": "stable-10000",
-  "versionCode": 10202,
-  "versionName": "1.2.2",
-  "title": "Rais Chấm Công 1.2.2",
-  "message": "Phiên bản hoàn thiện.",
-  "apkUrl": "https://github.com/Raisboy/lichchamcong-update/releases/download/v1.2.2/LichChamCong-1.2.2-RELEASE.apk",
-  "downloadUrl": "https://github.com/Raisboy/lichchamcong-update/releases/tag/v1.2.2",
-  "sha256": "582a175420960174315c8f008c4816fa22a7972d0940e5a00d4e88fb7510bf02",
+  "versionCode": 10203,
+  "versionName": "1.2.3",
+  "title": "Rais Chấm Công 1.2.3",
+  "message": "- Rút gọn nút Chấm nhanh\n- Cân đối nút Thêm khoản, tránh xuống dòng và cắt chữ",
+  "apkUrl": "https://github.com/Raisboy/lichchamcong-update/releases/download/v1.2.3/LichChamCong-1.2.3-RELEASE.apk",
+  "downloadUrl": "https://github.com/Raisboy/lichchamcong-update/releases/tag/v1.2.3",
+  "sha256": "e318a62871c1588ca4bf8a94a9878824c4c859a609190745292d8ee08b5f4dde",
   "forceUpdate": false
 }

@@ -1,11 +1,11 @@
 {
   "channel": "stable-10000",
-  "versionCode": 10207,
-  "versionName": "1.2.7",
-  "title": "Rais Chấm Công 1.2.7",
-  "message": "- Ngày dương căn trái, mã ca D⁴/N⁴ căn giữa, ngày âm căn phải\n- Tăng khoảng cách giữa ba dòng thông tin trong từng ô lịch\n- Đồng đều kích thước ô và khoảng cách giữa các ô, kể cả ngày chưa chấm công",
-  "apkUrl": "https://github.com/Raisboy/lichchamcong-update/releases/download/v1.2.7/LichChamCong-1.2.7-RELEASE.apk",
-  "downloadUrl": "https://github.com/Raisboy/lichchamcong-update/releases/tag/v1.2.7",
-  "sha256": "5dd0d444474cf655044945c8ee4eae5c9a85496dfc630134fece73898fa4fb4b",
+  "versionCode": 10208,
+  "versionName": "1.2.8",
+  "title": "Rais Chấm Công 1.2.8",
+  "message": "- Thiết kế lại lịch đầy đủ bằng các hàng/cột chia đều; ngày dương trái, mã công giữa, âm lịch phải.\n- Viền pastel cho mọi ngày trong tháng, một viền xanh cho hôm nay; thống kê và thực lãnh cố định phía dưới.\n- Đồng bộ lịch gọn, lịch ngày/tuần/tháng và thu gọn đồng hồ; cập nhật ảnh xem trước trong trình chọn widget.\n- Giữ nguyên dữ liệu, công thức lương, package, chữ ký và cơ chế tự tăng phiên bản.",
+  "apkUrl": "https://github.com/Raisboy/lichchamcong-update/releases/download/v1.2.8/LichChamCong-1.2.8-RELEASE.apk",
+  "downloadUrl": "https://github.com/Raisboy/lichchamcong-update/releases/tag/v1.2.8",
+  "sha256": "01ffe250caa024e753490743b5648d8fde6460581245801c43dd353b64f4abd4",
   "forceUpdate": false
 }

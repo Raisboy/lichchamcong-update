@@ -1,11 +1,11 @@
 {
   "channel": "stable-10000",
-  "versionCode": 10205,
-  "versionName": "1.2.5",
-  "title": "Rais Chấm Công 1.2.5",
+  "versionCode": 10206,
+  "versionName": "1.2.6",
+  "title": "Rais Chấm Công 1.2.6",
   "message": "- Thiết kế lại widget lịch tháng với thẻ hôm nay và ba ô Công, Nghỉ, OT\n- Viền ngày hiện tại nằm trên nền ô, số ngày có nền xanh riêng\n- Làm nổi bật tiền lương và căn giữa ngày âm, dương, mã ca",
-  "apkUrl": "https://github.com/Raisboy/lichchamcong-update/releases/download/v1.2.5/LichChamCong-1.2.5-RELEASE.apk",
-  "downloadUrl": "https://github.com/Raisboy/lichchamcong-update/releases/tag/v1.2.5",
-  "sha256": "14fdaf314e32af845b0638b78879ebd27fe22bdd975d27883698eb6094c2fed0",
+  "apkUrl": "https://github.com/Raisboy/lichchamcong-update/releases/download/v1.2.6/LichChamCong-1.2.6-RELEASE.apk",
+  "downloadUrl": "https://github.com/Raisboy/lichchamcong-update/releases/tag/v1.2.6",
+  "sha256": "c48ecfa214f0a69968a442d61f49d525fcb8724095e682f70dbb49f806f39ba3",
   "forceUpdate": false
 }
